@@ -488,3 +488,85 @@ mark.k2 { background: #CFE9E3; }
   .chip { padding: 4px 9px; font-size: 13px; }
   .brand-mobile .brand-text small { display: none; }
 }
+
+/* =========================================================
+   Compact session layout — all devices (phones, tablets, desktop)
+   Goal: question + answer + explanation + "Next" visible at once.
+   ========================================================= */
+body.in-session .topbar { display: none; }
+body.in-session .view { padding-top: clamp(10px, 2vh, 22px); padding-bottom: clamp(12px, 2vh, 28px); }
+body.in-session .session-head { margin-bottom: 8px; gap: 8px; }
+body.in-session .session-head h2 { font-size: clamp(15px, 1.1vw + 10px, 18px); }
+body.in-session #sessBody { margin-top: 10px !important; }
+.q-card { padding: clamp(12px, 2.2vw, 22px); }
+.q-meta { margin-bottom: clamp(6px, 1.2vh, 14px); }
+.q-meta .icon-btn { width: 34px; height: 34px; }
+.q-text { font-size: clamp(16.5px, .6vw + 13px, 20px); line-height: 1.6; margin-bottom: clamp(10px, 1.8vh, 18px); }
+.q-text .blank.ok { background: var(--ok-100); border-bottom-color: var(--ok-600); color: var(--ok-600); }
+.original { font-size: clamp(16px, .5vw + 13px, 19px); padding: clamp(8px, 1.4vh, 14px) 14px; margin-bottom: clamp(8px, 1.4vh, 16px); }
+.options { gap: clamp(5px, .9vh, 10px); }
+.opt { padding: clamp(7px, 1.2vh, 13px) 12px; font-size: clamp(15px, .4vw + 13px, 17px); line-height: 1.4; align-items: center; }
+.opt .letter { width: 26px; height: 26px; font-size: 13px; }
+.opt.dim { opacity: .55; padding-top: clamp(4px, .7vh, 9px); padding-bottom: clamp(4px, .7vh, 9px); }
+.fb { margin-top: clamp(8px, 1.4vh, 16px); padding: clamp(10px, 1.6vh, 16px) clamp(12px, 2vw, 18px); }
+.fb-head { font-size: 15.5px; margin-bottom: 6px; gap: 8px; flex-wrap: wrap; }
+.fb .ar-block { padding: 6px 10px; font-size: 15px; line-height: 1.6; }
+.fb .en-block { padding: 8px 10px; font-size: 16px; }
+.fb-ex { margin: 8px 0 4px; font-size: 15px; line-height: 1.65; }
+details.more { border-top: 1px dashed var(--line); margin-top: 6px; }
+details.more > summary { cursor: pointer; list-style: none; padding: 7px 0; font-weight: 600; font-size: 14px; color: var(--teal-800); display: flex; align-items: center; gap: 6px; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::before { content: "+"; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--turq-100); font-weight: 700; }
+details.more[open] > summary::before { content: "−"; }
+.more-body { padding-bottom: 6px; font-size: 14.5px; }
+/* Next / Previous bar always visible at the bottom of the screen */
+.q-card .q-nav, .rc-questions .q-nav {
+  position: sticky; bottom: 0; z-index: 5; margin: 12px calc(-1 * clamp(12px, 2.2vw, 22px)) calc(-1 * clamp(12px, 2.2vw, 22px));
+  padding: 10px clamp(12px, 2.2vw, 22px) calc(10px + env(safe-area-inset-bottom));
+  background: rgba(255, 253, 248, .97); backdrop-filter: blur(6px); border-top: 1px solid var(--line); border-radius: 0 0 18px 18px;
+}
+.rc-questions .q-nav { margin: 12px 0 0; border-radius: 14px; border: 1px solid var(--line); }
+.q-nav .btn { min-height: 42px; padding: 8px 16px; }
+.q-count { display: none; font-weight: 700; color: var(--muted); font-family: var(--font-ui-en); }
+.session-tip { display: block; }
+
+/* Tablets and small laptops */
+@media (max-width: 1024px) {
+  .dots { gap: 4px; }
+  .dot { width: 28px; height: 28px; }
+}
+/* Phones and narrow windows */
+@media (max-width: 900px) {
+  body.in-session .bottomnav { display: none; }
+  body.in-session .view { padding-left: 10px; padding-right: 10px; padding-bottom: 12px; }
+  body.in-session .toast-wrap { bottom: 84px; }
+  .session-tip { display: none; }
+}
+@media (max-width: 640px) {
+  .dots { display: none; }
+  .q-count { display: inline; }
+  .q-card { border-radius: 14px; }
+  .rc-q { padding: 12px; }
+}
+/* Short screens (small phones, landscape, laptops with low height) */
+@media (max-height: 720px) {
+  .q-meta .badge { font-size: 11px; }
+  .fb-head { margin-bottom: 4px; }
+  .fb .ar-block { font-size: 14px; }
+  .fb-ex { font-size: 14px; line-height: 1.55; }
+  .q-text { line-height: 1.5; }
+}
+.q-nav { flex-wrap: nowrap; }
+.q-nav.many .dots { display: none; }
+.q-nav.many .q-count { display: inline; }
+.q-nav .dots { flex: 1; min-width: 0; }
+/* After answering on short screens: keep the explanation in view */
+@media (max-height: 820px) and (max-width: 900px), (max-height: 700px) {
+  .q-card.answered .stem-label { display: none; }
+  .q-card.answered .opt.dim > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .q-card.answered .opt.dim .letter { width: 22px; height: 22px; font-size: 12px; }
+  .q-card.answered .original { margin-bottom: 8px; }
+  .q-card.answered .q-meta { margin-bottom: 6px; }
+  .q-card.answered .opt { padding-top: 6px; padding-bottom: 6px; }
+  .q-card.answered .fb { margin-top: 8px; padding-top: 8px; padding-bottom: 8px; }
+}

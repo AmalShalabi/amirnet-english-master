@@ -96,6 +96,7 @@
     var r = parseHash();
     var fn = routes[r.name] || routes.home;
     setNav(r.name);
+    document.body.classList.toggle('in-session', r.name === 'session');
     try { fn(r.arg); }
     catch (err) {
       console.error(err);
@@ -709,21 +710,21 @@
       '<span class="spacer"></span>' + iconBtn('bookmark', 'bookmark', { qid: qid }, Store.state.bookmarks[qid] ? 'on-gold' : '', 'احفظ السؤال') + '</div>';
     var stem;
     if (t === 'sc') {
-      var fill = chosen != null ? '<span class="blank filled">' + esc(q.options[chosen]) + '</span>' : '<span class="blank">&nbsp;</span>';
+      var fill = locked ? '<span class="blank filled ok">' + esc(q.options[q.correctAnswer]) + '</span>' : chosen != null ? '<span class="blank filled">' + esc(q.options[chosen]) + '</span>' : '<span class="blank">&nbsp;</span>';
       stem = '<div class="q-text">' + esc(q.question).replace(/_{3,}/, fill) + '</div>';
     } else {
-      stem = '<p class="small muted" style="margin-bottom:6px">الجملة الأصلية:</p><div class="original">' + esc(q.question) + '</div><p class="small muted">اختر الجملة الأقرب في معناها إلى الجملة الأصلية:</p>';
+      stem = '<p class="small muted stem-label" style="margin-bottom:6px">الجملة الأصلية:</p><div class="original">' + esc(q.question) + '</div><p class="small muted stem-label">اختر الجملة الأقرب في معناها إلى الجملة الأصلية:</p>';
     }
     var opts = '<div class="options">' + q.options.map(function (o, i) {
       var cls = '';
-      if (locked) { if (i === q.correctAnswer) cls = 'correct'; else if (i === chosen) cls = 'wrong'; }
+      if (locked) { if (i === q.correctAnswer) cls = 'correct'; else if (i === chosen) cls = 'wrong'; else cls = 'dim'; }
       else if (i === chosen) cls = 'selected';
       return '<button type="button" class="opt ' + cls + '" data-opt="' + i + '"' + (locked ? ' disabled' : '') + '><span class="letter">' + LETTERS[i] + '</span><span>' + esc(o) + '</span></button>';
     }).join('') + '</div>';
     var fb = locked ? feedback(q, chosen, true) : '';
     var last = S.idx === c.items.length - 1;
-    var nav = '<div class="q-nav"><button type="button" class="btn ghost" id="prevBtn"' + (S.idx === 0 ? ' disabled' : '') + '>' + ic('arrow-r') + 'السابق</button>' +
-      '<div class="dots">' + c.items.map(function (id, i) {
+    var nav = '<div class="q-nav' + (c.items.length > 20 ? ' many' : '') + '"><button type="button" class="btn ghost" id="prevBtn"' + (S.idx === 0 ? ' disabled' : '') + '>' + ic('arrow-r') + 'السابق</button>' +
+      '<span class="q-count" dir="ltr">' + (S.idx + 1) + ' / ' + c.items.length + '</span><div class="dots">' + c.items.map(function (id, i) {
         var cls = i === S.idx ? 'current ' : '';
         if (learn && S.locked[id]) cls += S.answers[id] === QBank.get(id).correctAnswer ? 'ok' : 'bad';
         else if (S.answers[id] != null) cls += 'answered';
@@ -731,15 +732,15 @@
       }).join('') + '</div>' +
       (last ? '<button type="button" class="btn ' + (S.kind === 'mock' ? 'burg' : '') + '" id="finishBtn">' + (S.kind === 'mock' ? (S.sec < S.sections.length - 1 ? 'إنهاء القسم' : 'إنهاء الامتحان') : 'إنهاء وعرض النتائج') + '</button>'
         : '<button type="button" class="btn" id="nextBtn"' + (learn && !locked ? ' disabled' : '') + '>التالي' + ic('arrow') + '</button>') + '</div>';
-    body.innerHTML = '<div class="q-card">' + meta + stem + opts + fb + nav + '</div>' +
+    body.innerHTML = '<div class="q-card' + (locked ? ' answered' : '') + '">' + meta + stem + opts + fb + nav + '</div>' +
       (S.kind === 'mock' ? '<p class="tiny muted" style="margin-top:10px">يمكنك التنقّل بين أسئلة هذا القسم وتغيير إجاباتك حتى ينتهي وقته. الوقت غير المستخدم لا يُنقل إلى القسم التالي.</p>' :
-        learn ? '<p class="tiny muted" style="margin-top:10px">اختصارات: 1–4 لاختيار إجابة، Enter للسؤال التالي.</p>' : '');
+        learn ? '<p class="tiny muted session-tip" style="margin-top:10px">اختصارات: 1–4 لاختيار إجابة، Enter للسؤال التالي.</p>' : '');
     $$('[data-opt]', body).forEach(function (b) { b.onclick = function () { choose(qid, +b.getAttribute('data-opt')); }; });
     $$('[data-jump]', body).forEach(function (b) { b.onclick = function () { S.idx = +b.getAttribute('data-jump'); renderSession(); }; });
     $('#prevBtn').onclick = function () { if (S.idx > 0) { S.idx--; renderSession(); } };
     if ($('#nextBtn')) $('#nextBtn').onclick = function () { S.idx++; renderSession(); };
     if ($('#finishBtn')) $('#finishBtn').onclick = finishPrompt;
-    if (locked) { var f = $('.fb', body); if (f && S.justAnswered) { f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } }
+    if (S.justAnswered) window.scrollTo(0, 0);
     S.justAnswered = false;
   }
   function choose(qid, i) {
@@ -748,7 +749,7 @@
     if (S.mode === 'learn') {
       S.locked[qid] = true; S.justAnswered = true; S.fresh = qid;
       var ok = QBank.record(qid, i); Store.save();
-      toast(ok ? 'إجابة صحيحة!' : 'إجابة غير صحيحة', ok ? 'ok' : 'bad');
+      void ok;
       updateChips();
     }
     renderSession();
@@ -786,38 +787,42 @@
   /* ---------- Feedback blocks ---------- */
   function feedback(q, chosen, live) {
     var t = QBank.typeOf(q), ok = chosen === q.correctAnswer, c = q.correctAnswer;
-    var head = '<div class="fb-head">' + ic(ok ? 'check' : 'x') + (ok ? 'إجابة صحيحة' : (chosen == null ? 'لم تُجب عن هذا السؤال' : 'إجابة غير صحيحة')) +
-      '<span class="spacer"></span><span class="small" style="font-weight:600">الإجابة الصحيحة: <span dir="ltr">' + LETTERS[c] + '</span></span></div>';
+    var det = function (title, html, open) { return '<details class="more"' + (open ? ' open' : '') + '><summary>' + title + '</summary><div class="more-body">' + html + '</div></details>'; };
+    var head = '<div class="fb-head">' + ic(ok ? 'check' : 'x') + (ok ? 'إجابة صحيحة' : (chosen == null ? 'لم تُجب' : 'إجابة غير صحيحة')) +
+      (t === 'rs' ? '<span class="badge">' + esc(QBank.STRUCTURE_NAMES[q.structure]) + '</span>' : '') +
+      '<span class="spacer"></span><span class="small" style="font-weight:600">الصحيحة: <span dir="ltr">' + LETTERS[c] + '</span></span></div>';
     var body = '';
     if (t === 'sc') {
-      body += '<h4>الجملة كاملة</h4><div class="en-block">' + esc(q.question).replace(/_{3,}/, '<mark>' + esc(q.options[c]) + '</mark>') + '</div>' +
-        '<div class="ar-block">' + esc(q.translationArabic) + '</div>' +
-        '<h4>لماذا <span dir="ltr">' + esc(q.options[c]) + '</span>؟</h4><p>' + esc(q.explanationArabic) + '</p>' + whyList(q);
+      if (!live) body += '<div class="en-block">' + esc(q.question).replace(/_{3,}/, '<mark>' + esc(q.options[c]) + '</mark>') + '</div>';
+      body += '<div class="ar-block">' + esc(q.translationArabic) + '</div>' +
+        '<p class="fb-ex">' + esc(q.explanationArabic) + '</p>' + det('لماذا الخيارات الأخرى خاطئة؟', whyList(q));
     } else if (t === 'rs') {
       var k0 = [], k1 = [];
       q.keyExpressions.forEach(function (p) { k0 = k0.concat(phraseParts(p[0])); k1 = k1.concat(phraseParts(p[1])); });
-      body += '<span class="badge">' + esc(QBank.STRUCTURE_NAMES[q.structure]) + '</span>' +
-        '<h4>الجملة الأصلية</h4><div class="en-block">' + highlight(q.question, k0, 'k1') + '</div><div class="ar-block">' + esc(q.translationArabic) + '</div>' +
-        '<h4>الجملة المكافئة (الإجابة الصحيحة)</h4><div class="en-block">' + highlight(q.options[c], k1, 'k2') + '</div><div class="ar-block">' + esc(q.translationCorrectArabic) + '</div>' +
-        '<h4>شرح التحويل</h4><p>' + esc(q.explanationArabic) + '</p>' +
-        (q.keyExpressions.length ? '<h4>التعابير المتكافئة</h4><div class="pairs">' + q.keyExpressions.map(function (p) {
-          return '<div class="pair"><mark class="k1">' + esc(p[0]) + '</mark><span class="arrow">⟷</span><mark class="k2">' + esc(p[1]) + '</mark></div>';
-        }).join('') + '</div>' : '') + whyList(q);
+      body += '<p class="fb-ex">' + esc(q.explanationArabic) + '</p>' +
+        det('الترجمة والتعابير المتكافئة',
+          '<div class="en-block">' + highlight(q.question, k0, 'k1') + '</div><div class="ar-block">' + esc(q.translationArabic) + '</div>' +
+          '<div class="en-block" style="margin-top:8px">' + highlight(q.options[c], k1, 'k2') + '</div><div class="ar-block">' + esc(q.translationCorrectArabic) + '</div>' +
+          (q.keyExpressions.length ? '<div class="pairs" style="margin-top:8px">' + q.keyExpressions.map(function (p) {
+            return '<div class="pair"><mark class="k1">' + esc(p[0]) + '</mark><span class="arrow">⟷</span><mark class="k2">' + esc(p[1]) + '</mark></div>';
+          }).join('') + '</div>' : ''), !live) +
+        det('لماذا الخيارات الأخرى خاطئة؟', whyList(q));
     } else {
-      body += '<p>' + esc(q.explanationArabic) + '</p><h4>الدليل من النص</h4><div class="en-block">“' + esc(q.evidence) + '”</div>' +
-        (live && S && !S.done ? '<button type="button" class="btn sm soft" data-act="showev" data-qid="' + q.id + '">' + ic('eye') + 'أظهر الدليل في النص</button>' : '');
+      body += '<p class="fb-ex">' + esc(q.explanationArabic) + '</p>' +
+        det('الدليل من النص', '<div class="en-block">“' + esc(q.evidence) + '”</div>' +
+          (live && S && !S.done ? '<button type="button" class="btn sm soft" data-act="showev" data-qid="' + q.id + '">' + ic('eye') + 'أظهر الدليل في النص</button>' : ''), !live);
     }
     var vids = (q.vocabularyIds || []).filter(Boolean);
     if (vids.length) {
-      body += '<h4>كلمات من السؤال <span class="tiny muted">(أُضيفت تلقائيًا إلى «كلماتي»)</span></h4><div class="vocab-mini">' + vids.map(function (id) {
+      body += det('كلمات من السؤال (' + vids.length + ') — أُضيفت إلى «كلماتي»', '<div class="vocab-mini">' + vids.map(function (id) {
         var v = Vocab.get(id);
         return '<span class="vm"><span class="en">' + esc(v.word) + '</span><span>' + esc(v.arabic) + '</span>' + iconBtn('speaker', 'speak', { text: v.word }, '', 'استمع') + '</span>';
-      }).join('') + '</div>';
+      }).join('') + '</div>');
     }
     return '<div class="fb ' + (ok ? 'ok' : 'bad') + (live && S && S.fresh === q.id ? ' fresh' : '') + '">' + head + body + '</div>';
   }
   function whyList(q) {
-    return '<h4>لماذا الخيارات الأخرى خاطئة؟</h4><ul>' + q.options.map(function (o, i) {
+    return '<ul>' + q.options.map(function (o, i) {
       if (i === q.correctAnswer) return '';
       return '<li><b class="en" dir="ltr">' + LETTERS[i] + '. ' + esc(o) + '</b><br>' + esc(q.whyWrong[i] || '') + '</li>';
     }).join('') + '</ul>';
@@ -859,7 +864,7 @@
         var qid = +b.getAttribute('data-q');
         if (S.locked[qid]) return;
         S.answers[qid] = +b.getAttribute('data-o');
-        if (learn) { S.locked[qid] = true; S.fresh = qid; var ok = QBank.record(qid, S.answers[qid]); Store.save(); toast(ok ? 'إجابة صحيحة!' : 'إجابة غير صحيحة', ok ? 'ok' : 'bad'); updateChips(); }
+        if (learn) { S.locked[qid] = true; S.fresh = qid; var ok = QBank.record(qid, S.answers[qid]); Store.save(); void ok; updateChips(); }
         var y = window.scrollY; S.showPassage = false; renderSession(); window.scrollTo(0, y);
       };
     });
